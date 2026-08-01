@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+	<meta charset="utf-8" />
+	<title>ניתוח תאורת ירח</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<link rel="manifest" href="manifest.json" />
+	<meta name="theme-color" content="#141b28" />
+	<link rel="icon" href="icons/favicon-32.png" />
+	<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+	<meta name="apple-mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+	<meta name="apple-mobile-web-app-title" content="תאורת ירח" />
+	<link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+	<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+	<div class="app">
+		<div id="map"></div>
+
+		<div class="panel">
+			<h1>ניתוח תאורת ירח</h1>
+			<p class="hint">לחצו על המפה כדי לבחור נקודה, ואז בחרו תאריך ושעה כדי לבדוק את מצב הירח באותו רגע באותה נקודה.</p>
+
+			<div class="field">
+				<label for="datetime">תאריך ושעה</label>
+				<div class="row">
+					<input type="datetime-local" id="datetime" />
+					<button id="nowBtn" type="button">עכשיו</button>
+				</div>
+			</div>
+
+			<div id="noPoint" class="empty-state">עדיין לא נבחרה נקודה על המפה.</div>
+
+			<div id="results" class="results hide">
+				<div class="field">
+					<label>נקודה נבחרת</label>
+					<div id="coords" class="value"></div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">שלב הירח</div>
+					<div class="moon-phase-row">
+						<span id="phaseEmoji" class="phase-emoji">🌑</span>
+						<div>
+							<div id="phaseName" class="phase-name"></div>
+							<div id="illumPct" class="illum-pct"></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">מיקום הירח ברגע הנבחר</div>
+					<div class="kv"><span>גובה מעל האופק</span><span id="altitude"></span></div>
+					<div class="kv"><span>כיוון (אזימוט)</span><span id="azimuth"></span></div>
+					<div class="kv"><span>מרחק מכדור הארץ</span><span id="distance"></span></div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">זריחה ושקיעת ירח (יום נבחר)</div>
+					<div class="kv"><span>זריחת ירח</span><span id="moonrise"></span></div>
+					<div class="kv"><span>שקיעת ירח</span><span id="moonset"></span></div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">השפעת תאורת הירח</div>
+					<div id="impact" class="impact-text"></div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script src="vendor/leaflet/leaflet.js"></script>
+	<script src="moon-math.js"></script>
+	<script src="app.js"></script>
+</body>
+</html>
