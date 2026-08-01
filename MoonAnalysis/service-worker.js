@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'moon-analysis-v1';
+var CACHE_NAME = 'moon-analysis-v2';
 var APP_SHELL = [
 	'./',
 	'./index.html',
