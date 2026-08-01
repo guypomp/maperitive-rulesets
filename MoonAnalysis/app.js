@@ -10,11 +10,14 @@
 	var marker = null;
 	var selected = null; // {lat, lng}
 
-	var datetimeInput = document.getElementById('datetime');
+	var dateInput = document.getElementById('dateInput');
+	var timeSlider = document.getElementById('timeSlider');
+	var timeLabelEl = document.getElementById('timeLabel');
 	var nowBtn = document.getElementById('nowBtn');
 	var noPointEl = document.getElementById('noPoint');
 	var resultsEl = document.getElementById('results');
 	var coordsEl = document.getElementById('coords');
+	var skyCanvas = document.getElementById('skyChart');
 	var phaseEmojiEl = document.getElementById('phaseEmoji');
 	var phaseNameEl = document.getElementById('phaseName');
 	var illumPctEl = document.getElementById('illumPct');
@@ -49,18 +52,27 @@
 		{ max: 360.01, name: 'צפון' }
 	];
 
-	function toLocalInputValue(date) {
-		var tzOffsetMs = date.getTimezoneOffset() * 60000;
-		var local = new Date(date.getTime() - tzOffsetMs);
-		return local.toISOString().slice(0, 16);
+	function pad2(n) {
+		return n < 10 ? '0' + n : '' + n;
 	}
 
-	function parseInputValue(value) {
-		return value ? new Date(value) : new Date();
+	function toLocalDateValue(date) {
+		return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+	}
+
+	function formatMinutes(minutes) {
+		return pad2(Math.floor(minutes / 60)) + ':' + pad2(minutes % 60);
+	}
+
+	function buildDateTime(dateStr, minutes) {
+		var start = new Date(dateStr + 'T00:00:00');
+		return new Date(start.getTime() + minutes * 60000);
 	}
 
 	function setNow() {
-		datetimeInput.value = toLocalInputValue(new Date());
+		var now = new Date();
+		dateInput.value = toLocalDateValue(now);
+		timeSlider.value = now.getHours() * 60 + now.getMinutes();
 	}
 
 	function phaseInfo(phase) {
@@ -68,6 +80,10 @@
 			if (phase <= PHASES[i].max) return PHASES[i];
 		}
 		return PHASES[0];
+	}
+
+	function azimuthToBearing(azimuthDeg) {
+		return ((azimuthDeg + 180) % 360 + 360) % 360;
 	}
 
 	function compassName(bearingDeg) {
@@ -107,6 +123,122 @@
 		return strength + altitudeNote;
 	}
 
+	var cachedPath = null;
+	var cachedPathKey = null;
+
+	function getDayPath(dateStr, lat, lng) {
+		var key = dateStr + ',' + lat.toFixed(4) + ',' + lng.toFixed(4);
+		if (cachedPathKey === key) return cachedPath;
+
+		var points = [];
+		for (var minutes = 0; minutes <= 1439; minutes += 10) {
+			var pos = MoonMath.getMoonPosition(buildDateTime(dateStr, minutes), lat, lng);
+			points.push({ altitude: pos.altitude, azimuth: pos.azimuth });
+		}
+
+		cachedPath = points;
+		cachedPathKey = key;
+		return points;
+	}
+
+	function polarPoint(cx, cy, radius, altitude, azimuthDeg) {
+		var bearing = azimuthToBearing(azimuthDeg);
+		var rad = bearing * Math.PI / 180;
+		var r = radius * (90 - altitude) / 90;
+		return { x: cx + r * Math.sin(rad), y: cy - r * Math.cos(rad) };
+	}
+
+	function drawSky(path, current) {
+		var ctx = skyCanvas.getContext('2d');
+		var w = skyCanvas.width;
+		var h = skyCanvas.height;
+		var cx = w / 2;
+		var cy = h / 2;
+		var R = Math.min(w, h) / 2 - 28;
+
+		ctx.clearRect(0, 0, w, h);
+
+		ctx.fillStyle = '#0a0f1a';
+		ctx.fillRect(0, 0, w, h);
+
+		var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+		grad.addColorStop(0, '#22355c');
+		grad.addColorStop(1, '#101a30');
+		ctx.beginPath();
+		ctx.arc(cx, cy, R, 0, Math.PI * 2);
+		ctx.fillStyle = grad;
+		ctx.fill();
+
+		ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+		ctx.lineWidth = 1;
+		ctx.setLineDash([3, 4]);
+		[30, 60].forEach(function (alt) {
+			var r = R * (90 - alt) / 90;
+			ctx.beginPath();
+			ctx.arc(cx, cy, r, 0, Math.PI * 2);
+			ctx.stroke();
+		});
+		ctx.setLineDash([]);
+
+		ctx.beginPath();
+		ctx.arc(cx, cy, R, 0, Math.PI * 2);
+		ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+		ctx.lineWidth = 1.5;
+		ctx.stroke();
+
+		ctx.fillStyle = '#9aa7bd';
+		ctx.font = '11px Arial';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		ctx.fillText('צפון', cx, cy - R - 12);
+		ctx.fillText('דרום', cx, cy + R + 12);
+		ctx.fillText('מזרח', cx + R + 14, cy);
+		ctx.fillText('מערב', cx - R - 14, cy);
+
+		ctx.beginPath();
+		var drawing = false;
+		path.forEach(function (pt) {
+			if (pt.altitude < 0) {
+				drawing = false;
+				return;
+			}
+			var xy = polarPoint(cx, cy, R, pt.altitude, pt.azimuth);
+			if (!drawing) {
+				ctx.moveTo(xy.x, xy.y);
+				drawing = true;
+			} else {
+				ctx.lineTo(xy.x, xy.y);
+			}
+		});
+		ctx.strokeStyle = 'rgba(232,224,190,0.6)';
+		ctx.lineWidth = 2;
+		ctx.stroke();
+
+		var aboveHorizon = current.altitude >= 0;
+		var markerXY;
+		if (aboveHorizon) {
+			markerXY = polarPoint(cx, cy, R, current.altitude, current.azimuth);
+		} else {
+			var bearing = azimuthToBearing(current.azimuth);
+			var rad = bearing * Math.PI / 180;
+			var r = R + 18;
+			markerXY = { x: cx + r * Math.sin(rad), y: cy - r * Math.cos(rad) };
+		}
+
+		ctx.beginPath();
+		ctx.arc(markerXY.x, markerXY.y, aboveHorizon ? 7 : 5, 0, Math.PI * 2);
+		if (aboveHorizon) {
+			ctx.shadowColor = '#f5edcf';
+			ctx.shadowBlur = 12;
+			ctx.fillStyle = '#f5edcf';
+		} else {
+			ctx.shadowBlur = 0;
+			ctx.fillStyle = 'rgba(245,237,207,0.45)';
+		}
+		ctx.fill();
+		ctx.shadowBlur = 0;
+	}
+
 	function update() {
 		if (!selected) {
 			noPointEl.classList.remove('hide');
@@ -117,7 +249,11 @@
 		noPointEl.classList.add('hide');
 		resultsEl.classList.remove('hide');
 
-		var date = parseInputValue(datetimeInput.value);
+		var dateStr = dateInput.value;
+		var minutes = Number(timeSlider.value);
+		timeLabelEl.textContent = formatMinutes(minutes);
+
+		var date = buildDateTime(dateStr, minutes);
 		var lat = selected.lat;
 		var lng = selected.lng;
 
@@ -131,7 +267,7 @@
 
 		var pos = MoonMath.getMoonPosition(date, lat, lng);
 		altitudeEl.textContent = pos.altitude.toFixed(1) + '° ' + (pos.altitude > 0 ? '(מעל האופק)' : '(מתחת לאופק)');
-		var bearing = ((pos.azimuth + 180) % 360 + 360) % 360;
+		var bearing = azimuthToBearing(pos.azimuth);
 		azimuthEl.textContent = bearing.toFixed(0) + '° (' + compassName(bearing) + ')';
 		distanceEl.textContent = Math.round(pos.distance).toLocaleString('he-IL') + ' ק"מ';
 
@@ -148,6 +284,9 @@
 		}
 
 		impactEl.textContent = impactText(pos.altitude, illum.fraction);
+
+		var path = getDayPath(dateStr, lat, lng);
+		drawSky(path, pos);
 	}
 
 	function onMapClick(e) {
@@ -166,13 +305,15 @@
 	}
 
 	map.on('click', onMapClick);
-	datetimeInput.addEventListener('change', update);
+	dateInput.addEventListener('change', update);
+	timeSlider.addEventListener('input', update);
 	nowBtn.addEventListener('click', function () {
 		setNow();
 		update();
 	});
 
 	setNow();
+	update();
 
 	if ('serviceWorker' in navigator) {
 		window.addEventListener('load', function () {

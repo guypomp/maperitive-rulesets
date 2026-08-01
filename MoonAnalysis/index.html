@@ -20,14 +20,19 @@
 
 		<div class="panel">
 			<h1>ניתוח תאורת ירח</h1>
-			<p class="hint">לחצו על המפה כדי לבחור נקודה, ואז בחרו תאריך ושעה כדי לבדוק את מצב הירח באותו רגע באותה נקודה.</p>
+			<p class="hint">לחצו על המפה כדי לבחור נקודה, ואז גררו את הסליידר כדי לראות את מיקום הירח בכל שעה באותו יום.</p>
 
 			<div class="field">
-				<label for="datetime">תאריך ושעה</label>
+				<label for="dateInput">תאריך</label>
 				<div class="row">
-					<input type="datetime-local" id="datetime" />
+					<input type="date" id="dateInput" />
 					<button id="nowBtn" type="button">עכשיו</button>
 				</div>
+			</div>
+
+			<div class="field">
+				<label for="timeSlider">שעה ביום: <span id="timeLabel"></span></label>
+				<input type="range" id="timeSlider" min="0" max="1439" step="5" />
 			</div>
 
 			<div id="noPoint" class="empty-state">עדיין לא נבחרה נקודה על המפה.</div>
@@ -36,6 +41,12 @@
 				<div class="field">
 					<label>נקודה נבחרת</label>
 					<div id="coords" class="value"></div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">מסלול הירח בשמיים</div>
+					<canvas id="skyChart" width="280" height="280"></canvas>
+					<div class="sky-legend">העיגול הוא כיפת השמיים (המרכז = נקודה ישר מעל הראש); השטח הכהה מסביבו הוא מתחת לאופק. הקו מסמן את מסלול הירח באותו יום, והנקודה הזוהרת את מיקומו בשעה שנבחרה.</div>
 				</div>
 
 				<div class="card">
