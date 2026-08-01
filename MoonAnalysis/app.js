@@ -173,4 +173,12 @@
 	});
 
 	setNow();
+
+	if ('serviceWorker' in navigator) {
+		window.addEventListener('load', function () {
+			navigator.serviceWorker.register('service-worker.js').catch(function () {
+				// installable/offline support is a nice-to-have; ignore registration failures
+			});
+		});
+	}
 })();
